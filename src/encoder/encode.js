@@ -41,10 +41,9 @@ class Output extends React.PureComponent {
   componentDidMount() {
     this.scrollToEnd();
   }
-  UNSAFE_componentWillUpdate(nextProps) {
+  UNSAFE_componentWillUpdate() {
     const {scrollHeight, scrollTop, clientHeight} = this.refs.out;
     this.atEnd = scrollHeight - scrollTop <= clientHeight;
-    this.menu.items[0].enabled = !nextProps.encoding;
   }
   componentDidUpdate() {
     this.scrollToEnd();
@@ -69,14 +68,15 @@ class Output extends React.PureComponent {
     sel.removeAllRanges();
     sel.addRange(range);
   };
-  menu = remote.Menu.buildFromTemplate([
-    {label: "Clear", click: this.handleClear},
-    {label: "Copy", role: "copy"},
-    {type: "separator"},
-    {label: "Select all", click: this.handleSelectAll},
-  ]);
   handleMenu = () => {
-    this.menu.popup();
+    // Built on demand: a menu kept per tab lives in the main process
+    // and was also touched over remote IPC on every log update.
+    remote.Menu.buildFromTemplate([
+      {label: "Clear", click: this.handleClear, enabled: !this.props.encoding},
+      {label: "Copy", role: "copy"},
+      {type: "separator"},
+      {label: "Select all", click: this.handleSelectAll},
+    ]).popup();
   };
   handleKey = (e) => {
     // From electron-input-menu.
@@ -143,6 +143,16 @@ export default class extends React.PureComponent {
     this.tmpPreviewName = tmp.tmpNameSync({prefix: "boram-", postfix: ".webm"});
     this.tmpConcatName = tmp.tmpNameSync({prefix: "boram-", postfix: ".txt"});
   }
+  UNSAFE_componentWillReceiveProps(nextProps) {
+    // Switch extension of the output path along with the container.
+    const prevExt = this.getExt();
+    const ext = this.getExt(nextProps.vcodec);
+    if (prevExt === ext) return;
+    const {target} = this.state;
+    if (path.extname(target).toLowerCase() === `.${prevExt}`) {
+      this.setState({target: this.getTarget(target, ext)});
+    }
+  }
   componentWillUnmount() {
     this.props.events.removeListener("abort", this.abort);
     this.cleanup();
@@ -150,6 +160,8 @@ export default class extends React.PureComponent {
   cleanup() {
     try { fs.unlinkSync(this.tmpTestName); } catch (e) { /* skip */ }
     try { fs.unlinkSync(this.tmpLogName); } catch (e) { /* skip */ }
+    // x264 also writes macroblock-tree stats next to its pass log.
+    try { fs.unlinkSync(this.tmpLogName + ".mbtree"); } catch (e) { /* skip */ }
     try { fs.unlinkSync(this.tmpPreviewName); } catch (e) { /* skip */ }
     try { fs.unlinkSync(this.tmpConcatName); } catch (e) { /* skip */ }
   }
@@ -388,14 +400,17 @@ export default class extends React.PureComponent {
       return path.parse(saveAs || inpath).name;
     }
   }
-  getTarget(sample) {
+  getExt(vcodec = this.props.vcodec) {
+    return vcodec === "h264" ? "mp4" : "webm";
+  }
+  getTarget(sample, ext = this.getExt()) {
     let {dir, name: bareName} = path.parse(sample);
     bareName = bareName.replace(/-\d+$/, "");
     let index = 0;
     let target = "";
     do {
       const suffix = `-${index + 1}`;
-      const name = `${bareName}${index ? suffix : ""}.webm`;
+      const name = `${bareName}${index ? suffix : ""}.${ext}`;
       target = path.join(dir, name);
       index += 1;
     } while (fs.existsSync(target));
@@ -495,9 +510,9 @@ export default class extends React.PureComponent {
     const target = remote.dialog.showSaveDialog({
       title: "Select destination path",
       defaultPath: this.state.target,
-      filters: [
-        {name: "WebM", extensions: ["webm"]},
-      ],
+      filters: this.getExt() === "mp4"
+        ? [{name: "MP4", extensions: ["mp4"]}]
+        : [{name: "WebM", extensions: ["webm"]}],
     });
     if (!target) return;
     this.setState({target});

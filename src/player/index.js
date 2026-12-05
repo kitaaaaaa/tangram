@@ -807,11 +807,16 @@ class Volume extends React.PureComponent {
       {slider: {"&::-webkit-slider-runnable-track": {}}},
       {link: true}
     ).attach();
+    this.sheet2 = sheet2;
     this.sliderClass2 = sheet2.classes.slider;
     const trackSel = `.${this.sliderClass2}::-webkit-slider-runnable-track`;
     this.progressRule = sheet2.getRule(trackSel);
   }
   state = {shown: false};
+  componentWillUnmount() {
+    // Per-instance sheet would otherwise stay in the document forever.
+    jss.removeStyleSheet(this.sheet2);
+  }
   isDragging() {
     return this.dragging;
   }
@@ -977,9 +982,13 @@ class Seek extends React.PureComponent {
       {slider: {"&::-webkit-slider-runnable-track": {}}},
       {link: true}
     ).attach();
+    this.sheet2 = sheet2;
     this.sliderClass2 = sheet2.classes.slider;
     const trackSel = `.${this.sliderClass2}::-webkit-slider-runnable-track`;
     this.progressRule = sheet2.getRule(trackSel);
+  }
+  componentWillUnmount() {
+    jss.removeStyleSheet(this.sheet2);
   }
   handleKey = (e) => {
     e.preventDefault();

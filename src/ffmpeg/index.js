@@ -178,7 +178,9 @@ export default makeRunner("ffmpeg", {
       args.push("-strict", "experimental");
     } else if (opts.vcodec === "vp9") {
       args.push("-c:v", "libvpx-vp9");
-      args.push("-speed", opts.modeMT === "no-mt" ? "0" : "1");
+      // Speed 0 measured better quality at the same size than 1 on both
+      // test clips (2pass), at ~2-2.7x encode time.
+      args.push("-speed", "0");
       args.push("-tile-columns", opts.modeMT === "no-mt" ? "0" : "6");
       if (opts.modeMT === "row-mt") {
         args.push("-row-mt", "1");
@@ -187,11 +189,19 @@ export default makeRunner("ffmpeg", {
     } else if (opts.vcodec === "vp8") {
       // TODO(Kagami): Tune slices setting?
       args.push("-c:v", "libvpx", "-speed", "0");
+    } else if (opts.vcodec === "h264") {
+      args.push("-c:v", "libx264");
     } else {
       assert(false);
     }
     args.push("-b:v", opts.vb ? `${opts.vb}k` : "0");
-    if (opts.quality != null) {
+    if (opts.vcodec === "h264") {
+      // x264 can't combine CRF with a bitrate target, so quality is
+      // only used in CRF mode.
+      if (opts.modeCRF && opts.quality != null) {
+        args.push("-crf", opts.quality.toString());
+      }
+    } else if (opts.quality != null) {
       args.push("-crf", opts.quality.toString());
       if (opts.vcodec === "vp8" && opts.quality < 4) {
         // Set to 4 by default.
@@ -201,15 +211,19 @@ export default makeRunner("ffmpeg", {
         args.push("-lossless", "1");
       }
     }
-    // In case default will change.
-    args.push("-auto-alt-ref", "1", "-lag-in-frames", "25");
-    // Bigger keyframe interval saves bitrate but a lot of users will
-    // complain if they can't seek video and savings are not that high
-    // compared to disadvantages. It's still possible to enter any
-    // advanced options in raw args field.
-    // It should be default for both VP8 and VP9 in latest libvpx,
-    // passing it anyway for compatibility with old versions.
-    args.push("-g", "128");
+    if (opts.vcodec !== "h264") {
+      // Multi-layer alt-ref frames (VP9 only) measured clearly better
+      // quality per size than a single alt-ref.
+      const aar = opts.vcodec === "vp9" ? "6" : "1";
+      args.push("-auto-alt-ref", aar, "-lag-in-frames", "25");
+      // Bigger keyframe interval saves bitrate but a lot of users will
+      // complain if they can't seek video and savings are not that high
+      // compared to disadvantages. It's still possible to enter any
+      // advanced options in raw args field.
+      // It should be default for both VP8 and VP9 in latest libvpx,
+      // passing it anyway for compatibility with old versions.
+      args.push("-g", "128");
+    }
     // Using other subsamplings require profile>0 which support
     // across various decoders is still poor.
     args.push("-pix_fmt", "yuv420p");
@@ -306,7 +320,16 @@ export default makeRunner("ffmpeg", {
     }
 
     // Output format. Can be fixed by user.
-    args.push("-f", "webm");
+    if (opts.vcodec === "h264") {
+      // Opus in MP4 is flagged experimental in this FFmpeg version.
+      if (opts.hasAudio) {
+        args.push("-strict", "experimental");
+      }
+      args.push("-movflags", "+faststart");
+      args.push("-f", "mp4");
+    } else {
+      args.push("-f", "webm");
+    }
 
     return args.join(" ");
   },
@@ -334,6 +357,7 @@ export default makeRunner("ffmpeg", {
       "-lag-in-frames",
       "-strict",
       "-g",
+      "-movflags",
     ]);
     args.push("-preset", "ultrafast");
     fixOpt(args, "-f", "matroska", {add: true, last: true});

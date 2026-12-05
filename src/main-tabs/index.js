@@ -147,11 +147,14 @@ export default class extends React.Component {
         return acc;
       }
     }, 0);
+    // Fetched once: every remote.getCurrentWindow() call creates a new
+    // remote object, and this runs on every ffmpeg progress line.
+    if (!this.win) this.win = remote.getCurrentWindow();
     if (progressSum > 0) {
       const meanProgress = progressSum / totalActiveTabs;
-      remote.getCurrentWindow().setProgressBar(meanProgress / 100);
+      this.win.setProgressBar(meanProgress / 100);
     } else {
-      remote.getCurrentWindow().setProgressBar(-1);
+      this.win.setProgressBar(-1);
     }
     this.setState({tabs});
   };

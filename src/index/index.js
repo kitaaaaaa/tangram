@@ -55,8 +55,8 @@ if (process.env.BORAM_NO_HWACCEL) {
   if (!pluginPath) {
     dialog.showErrorBox(
       "Unsupported location detected",
-      "Because of Chromium limitation, boram can't be run from path " +
-      "with non-ASCII characters. Please run boram as ASCII-only path."
+      "Because of Chromium limitation, tangram can't be run from path " +
+      "with non-ASCII characters. Please run tangram as ASCII-only path."
     );
     return app.exit(1);
   }
@@ -100,7 +100,7 @@ app.on("ready", () => {
     // Works strangely on Linux. useContentSize=false enlarges window to
     // include borders and useContentSize=true enlarges even more.
     useContentSize: BORAM_WIN_BUILD || BORAM_MAC_BUILD,
-    title: `${name} v${version} by T-ara Industries`,
+    title: `${name} v${version}`,
     icon: BORAM_WIN_BUILD ? WIN_ICON_PATH : ICON_BIG_PATH,
     webPreferences: {
       plugins: true,

@@ -254,6 +254,8 @@ export function getRunPath(exe, opts = {}) {
   }
 }
 
+const MAX_STREAMED_OUTPUT = 4096;
+
 export function makeRunner(exe, obj) {
   return {
     ...obj,
@@ -276,14 +278,23 @@ export function makeRunner(exe, obj) {
         } catch (err) {
           throw new Error(`Failed to run ${exe}: ${err.message}`);
         }
+        // When output is streamed to `onLog` the caller keeps its own
+        // copy, so only keep a tail for the error message instead of
+        // the whole (possibly hours long) ffmpeg output.
+        const keep = (acc, data) => {
+          acc += data;
+          return (onLog && acc.length > MAX_STREAMED_OUTPUT)
+            ? acc.slice(-MAX_STREAMED_OUTPUT)
+            : acc;
+        };
         child.stdout.on("data", data => {
-          stdout += data;
+          stdout = keep(stdout, data);
           if (onLog) {
             onLog(data);
           }
         });
         child.stderr.on("data", data => {
-          stderr += data;
+          stderr = keep(stderr, data);
           if (onLog) {
             onLog(data);
           }

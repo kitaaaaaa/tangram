@@ -30,8 +30,9 @@ const HELP = {
   ], quality: [
     "Video quality",
     `Generally useful for CRF mode and short clips.
-     0÷63 ("0" is lossless, VP9 only).
-     "25" is good value and thus default in CRF mode.`,
+     0÷63 ("0" is lossless, VP9 only), 0÷51 for h264.
+     "25" is good value and thus default in CRF mode (23 for h264).
+     h264 uses it only in CRF mode.`,
   ], ab: [
     "Audio bitrate/quality",
     `Specifies bitrate in kbits for Opus codec or quality for Vorbis.
@@ -104,11 +105,12 @@ export default class extends React.PureComponent {
             <SmallSelect
               width={75}
               value={this.props.vcodec}
-              onChange={this.props.makeSelecter("vcodec")}
+              onChange={this.props.onVideoCodec}
             >
               <MenuItem value="av1" primaryText="av1" />
               <MenuItem value="vp9" primaryText="vp9" />
               <MenuItem value="vp8" primaryText="vp8" />
+              <MenuItem value="h264" primaryText="h264" title="MP4 output" />
             </SmallSelect>
             <Sep/>
             <SmallInput
@@ -142,7 +144,9 @@ export default class extends React.PureComponent {
               onChange={this.props.makeSelecter("acodec")}
             >
               <MenuItem primaryText="opus" value="opus" />
+            {this.props.vcodec !== "h264" ?
               <MenuItem primaryText="vorbis" value="vorbis" />
+            : null}
             {this.props.copyableAudio ?
               <MenuItem primaryText="copy" value="copy" />
             : null}
@@ -160,7 +164,8 @@ export default class extends React.PureComponent {
             <InlineCheckbox
               label="2pass"
               title="Use 2pass encode (recommended)"
-              checked={this.props.mode2Pass}
+              checked={this.props.mode2Pass && !this.props.disable2Pass}
+              disabled={this.props.disable2Pass}
               onCheck={this.props.makeChecker("mode2Pass")}
             />
             <Sep/>

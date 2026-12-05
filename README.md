@@ -1,4 +1,4 @@
-# boram ![](src/index/icon-big.png)
+# tangram ![](src/index/icon-big.png)
 
 ![](https://raw.githubusercontent.com/Kagami/boram/assets/boram-source.png)
 ![](https://raw.githubusercontent.com/Kagami/boram/assets/boram-encode.png)
@@ -31,7 +31,7 @@ Download [latest release](https://github.com/Kagami/boram/releases), unpack and 
 
 ## License
 
-boram's own code is licensed under [CC0](licenses/LICENSE.BORAM) but releases also include:
+tangram's own code is licensed under [CC0](licenses/LICENSE.BORAM) but releases also include:
 
 * Libraries from dependencies section of [package.json](package.json)
 * [Chromium](licenses/LICENSE.CHROMIUM) and [Electron](licenses/LICENSE.ELECTRON) components

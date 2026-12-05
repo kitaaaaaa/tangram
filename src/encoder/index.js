@@ -22,6 +22,9 @@ const DEFAULT_BITRATE = 5000;
 const DEFAULT_Q = 25;
 const MIN_Q = 0;
 const MAX_Q = 63;
+// x264's own default and maximum CRF.
+const DEFAULT_H264_Q = 23;
+const MAX_H264_Q = 51;
 const DEFAULT_AUDIO_CODEC = "opus";
 const DEFAULT_OPUS_BITRATE = 128;
 const DEFAULT_VORBIS_Q = 4;
@@ -194,10 +197,16 @@ export default class extends React.PureComponent {
       vb > BIG_OTHER_BITRATE
     );
   }
-  canCopyAudio(atrackn) {
+  canCopyAudio(atrackn, vcodec = this.state.vcodec) {
     if (atrackn == null) return false;
     const t = this.getAudioTracks()[atrackn];
+    // MP4 output can't hold Vorbis.
+    if (vcodec === "h264") return t.codec_name === "opus";
     return t.codec_name === "vorbis" || t.codec_name === "opus";
+  }
+  // 2pass can't be combined with CRF in x264.
+  is2Pass(state = this.state) {
+    return state.mode2Pass && !(state.vcodec === "h264" && state.modeCRF);
   }
 
   makeFocuser = (name) => {
@@ -269,6 +278,18 @@ export default class extends React.PureComponent {
     const upd = {atrackn};
     const what = {selected: "atrackn"};
     if (this.state.acodec === "copy" && !this.canCopyAudio(atrackn)) {
+      upd.acodec = DEFAULT_AUDIO_CODEC;
+      what.selected = "acodec";
+    }
+    this.setState(upd);
+    this.handleAll(upd, what);
+  };
+  handleVideoCodec = (e, _, vcodec) => {
+    const upd = {vcodec};
+    const what = {selected: "vcodec"};
+    const {acodec, atrackn} = this.state;
+    if (vcodec === "h264" && (acodec === "vorbis" ||
+        (acodec === "copy" && !this.canCopyAudio(atrackn, vcodec)))) {
       upd.acodec = DEFAULT_AUDIO_CODEC;
       what.selected = "acodec";
     }
@@ -487,12 +508,12 @@ export default class extends React.PureComponent {
     });
     quality = validate("codecs", "quality", quality, v => {
       if (modeCRF) {
-        v = v || DEFAULT_Q;
+        v = v || (vcodec === "h264" ? DEFAULT_H264_Q : DEFAULT_Q);
       } else if (!v) {
         return null;
       }
       v = requireInt(v);
-      return requireRange(v, MIN_Q, MAX_Q);
+      return requireRange(v, MIN_Q, vcodec === "h264" ? MAX_H264_Q : MAX_Q);
     });
     if (what.selected === "acodec") {
       ab = "";
@@ -739,10 +760,12 @@ export default class extends React.PureComponent {
               hasAudio={this.state.hasAudio}
               acodec={this.state.acodec}
               mode2Pass={this.state.mode2Pass}
+              disable2Pass={this.state.vcodec === "h264" && this.state.modeCRF}
               modeLimit={this.state.modeLimit}
               modeCRF={this.state.modeCRF}
               modeMT={this.state.modeMT}
               onUpdate={this.handleAll}
+              onVideoCodec={this.handleVideoCodec}
               onRawArgs={this.handleRawArgs}
               onFragmentReset={this.handleFragmentReset}
             />
@@ -761,7 +784,7 @@ export default class extends React.PureComponent {
               format={this.props.info.format}
               vtrack={this.getVideoTracks()[this.state.vtrackn]}
               vcodec={this.state.vcodec}
-              mode2Pass={this.state.mode2Pass}
+              mode2Pass={this.is2Pass()}
               rawArgs={this.state.rawArgs}
               onGetTime={this.handleGetTime}
               onEncoding={this.handleEncodingState}
